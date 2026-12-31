@@ -44,10 +44,10 @@
         "name": "Stan wodomierza"
       },
       "zuzycie_dzienne": {
-        "name": "Dzienne zużycie wody"
+        "name": "Zużycie w ostatnim dniu z danymi"
       },
       "zuzycie_godzinowe": {
-        "name": "Godzinowe zużycie wody"
+        "name": "Zużycie w ostatniej godzinie z danymi"
       },
       "ostatnia_godzina": {
         "name": "Ostatni odczyt godzinowy"
