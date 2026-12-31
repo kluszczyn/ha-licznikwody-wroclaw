@@ -23,6 +23,8 @@ DEFAULT_KEEPALIVE_MINUTES = 5
 MIN_KEEPALIVE_MINUTES = 1
 MAX_KEEPALIVE_MINUTES = 30
 # Pełne pobranie danych (dobowe + import godzinowych do statystyk).
-FETCH_INTERVAL = timedelta(hours=1)
+FETCH_INTERVAL = timedelta(hours=3)
+# Losowe opóźnienie pobrania, żeby instalacje nie pytały eBOK w tym samym momencie.
+FETCH_JITTER = timedelta(minutes=30)
 
 TIMEZONE = "Europe/Warsaw"

@@ -10,6 +10,8 @@ Dzięki temu dane da się pokazać w panelu **Energia → Zużycie wody**.
 
 - **Statystykę zewnętrzną** `licznik_wody_wroclaw:<podmiot>_<punkt>` z godzinowym zużyciem (m³). Każde zużycie trafia
   pod właściwą godzinę, mimo że eBOK publikuje dane z 2–3 dniowym opóźnieniem.
+  Integracja pyta eBOK co 3 godziny (z losowym opóźnieniem do 30 minut) tylko o dni od ostatniego odczytu,
+  a raz na dobę także o dni z ostatnich dwóch tygodni, w których brakuje godzin.
 - Sensory:
   - *Stan wodomierza* (m³, `total_increasing`)
   - *Ostatni odczyt godzinowy* – data i godzina ostatniego odczytu (koniec godziny)

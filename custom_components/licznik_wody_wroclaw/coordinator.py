@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 import logging
+import random
 from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import get_instance
@@ -41,6 +42,7 @@ from .const import (
     DEFAULT_KEEPALIVE_MINUTES,
     DOMAIN,
     FETCH_INTERVAL,
+    FETCH_JITTER,
     TIMEZONE,
 )
 
@@ -86,7 +88,8 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         self.podmiot: str = entry.data[CONF_PODMIOT]
         self.punkt: str = entry.data[CONF_PUNKT]
         self.statistic_id = f"{DOMAIN}:{slugify(f'{self.podmiot}_{self.punkt}')}"
-        self._last_fetch: datetime | None = None
+        self._nastepne_pobranie: datetime | None = None
+        self._nastepne_dziury: datetime | None = None
         # pierwszy import po starcie przelicza całą historię, żeby opcja zadziałała też wstecz
         self._cala_historia = True
         self._blokada = asyncio.Lock()
@@ -97,9 +100,9 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         try:
             await self.client.session_info()
             now = dt_util.utcnow()
-            if self._last_fetch is None or now - self._last_fetch >= FETCH_INTERVAL:
+            if self._nastepne_pobranie is None or now >= self._nastepne_pobranie:
                 await self._fetch()
-                self._last_fetch = now
+                self._nastepne_pobranie = now + FETCH_INTERVAL + random.random() * FETCH_JITTER
         except MpwikAuthError as err:
             raise ConfigEntryAuthFailed(
                 "Sesja eBOK wygasła - wklej nowe ciasteczko z przeglądarki"
@@ -162,23 +165,44 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         last = await recorder.async_add_executor_job(
             get_last_statistics, self.hass, 1, self.statistic_id, True, {"sum"}
         )
-        if rows := last.get(self.statistic_id):
-            last_end = dt_util.utc_from_timestamp(rows[0]["start"]) + timedelta(hours=1)
-            day = min(
-                last_end.astimezone(_TZ).date() - timedelta(days=1),
-                today - timedelta(days=_REREAD_DAYS),
-            )
+        rows = last.get(self.statistic_id)
+        if od_daty or not rows:
+            if od_daty:
+                day = od_daty
+            else:
+                backfill = self.config_entry.data.get(CONF_BACKFILL_DAYS, DEFAULT_BACKFILL_DAYS)
+                day = today - timedelta(days=backfill)
+            dni = [day + timedelta(days=i) for i in range((today - day).days + 1)]
         else:
-            backfill = self.config_entry.data.get(CONF_BACKFILL_DAYS, DEFAULT_BACKFILL_DAYS)
-            day = today - timedelta(days=backfill)
-
-        if od_daty:
-            day = od_daty
+            koniec = dt_util.utc_from_timestamp(rows[0]["start"])
+            ostatnie = await recorder.async_add_executor_job(
+                statistics_during_period,
+                self.hass,
+                koniec - timedelta(days=_REREAD_DAYS + 2),
+                None,
+                {self.statistic_id},
+                "hour",
+                None,
+                {"state"},
+            )
+            teraz = dt_util.utcnow()
+            z_dziurami = self._nastepne_dziury is None or teraz >= self._nastepne_dziury
+            if z_dziurami:
+                self._nastepne_dziury = teraz + timedelta(days=1)
+            dni = _dni_do_pobrania(
+                [
+                    dt_util.utc_from_timestamp(r["start"])
+                    for r in ostatnie.get(self.statistic_id, [])
+                    if r.get("state") is not None
+                ],
+                today,
+                z_dziurami,
+            )
 
         # początek godziny -> (zużycie, wskazanie)
         pobrane: dict[datetime, tuple[float, float | None]] = {}
         prev_end: datetime | None = None
-        while day <= today:
+        for day in dni:
             # pusty dzień nie kończy pętli: późniejsze dni mogą już mieć dane
             odczyty = await self._odczyty_z_ponowieniem(day)
             # pierwszy odczyt to 23:00 dnia poprzedniego - należy do poprzedniej doby
@@ -203,7 +227,6 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
                     self._data.stan_wodomierza = o.wskazanie
                     self._data.stan_wodomierza_czas = end
                 pobrane[end - timedelta(hours=1)] = (o.zuzycie, o.wskazanie)
-            day += timedelta(days=1)
             await asyncio.sleep(0.3)  # nie zasypujemy eBOK zapytaniami przy backfillu
 
         if not pobrane:
@@ -278,6 +301,29 @@ def _popraw_litry(godziny: dict) -> dict:
             po_bledzie = False
         poprzedni = wskazanie
     return wynik
+
+
+def _dni_do_pobrania(godziny: list[datetime], dzis: date, z_dziurami: bool) -> list[date]:
+    """Dni, o które warto zapytać eBOK; godziny to początki godzin już pobranych.
+
+    Zawsze: od dnia ostatniego odczytu do dziś. Raz na dobę (z_dziurami) także te
+    z ostatnich _REREAD_DAYS dni, w których brakuje godzin. Pełne dni są pomijane.
+    """
+    ile: dict[date, int] = {}
+    for start in godziny:
+        dzien = (start + timedelta(hours=1)).astimezone(_TZ).date()
+        ile[dzien] = ile.get(dzien, 0) + 1
+    ostatni = max(ile, default=dzis - timedelta(days=_REREAD_DAYS))
+    dni = []
+    if z_dziurami:
+        dzien = dzis - timedelta(days=_REREAD_DAYS)
+        while dzien < ostatni:
+            polnoc = datetime.combine(dzien, datetime.min.time(), _TZ).astimezone(UTC)
+            nastepna = datetime.combine(dzien + timedelta(days=1), datetime.min.time(), _TZ).astimezone(UTC)
+            if ile.get(dzien, 0) < min(24, (nastepna - polnoc) // timedelta(hours=1)):
+                dni.append(dzien)
+            dzien += timedelta(days=1)
+    return dni + [ostatni + timedelta(days=i) for i in range((dzis - ostatni).days + 1)]
 
 
 def _dopelnij(godziny: dict) -> dict:
