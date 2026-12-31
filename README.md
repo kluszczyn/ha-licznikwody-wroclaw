@@ -97,6 +97,34 @@ actions:
             clickAction: https://ebok.mpwik.wroc.pl
 ```
 
+## Zdarzenia
+
+Encja *Zdarzenia danych* (`event`) zgłasza:
+
+| `event_type` | Kiedy | Atrybuty |
+|---|---|---|
+| `new_data` | pobranie przyniosło nowe godziny | `new_hours`, `consumption` (m³), `last_reading`, `meter_reading` |
+| `history_imported` | akcja `import_history` się zakończyła | `from_date`, `new_hours` |
+| `history_import_failed` | akcja `import_history` się nie udała | `from_date`, `error` |
+
+Zdarzenie z pierwszego pobrania zaraz po starcie HA może się pojawić, zanim automatyzacje zaczną nasłuchiwać.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.licznik_wody_zdarzenia_danych  # sprawdź nazwę swojej encji
+conditions:
+  - condition: state
+    entity_id: event.licznik_wody_zdarzenia_danych
+    attribute: event_type
+    state: new_data
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Nowe dane z wodomierza
+      message: "{{ trigger.to_state.attributes.consumption }} m³, stan {{ trigger.to_state.attributes.meter_reading }} m³"
+```
+
 ## Brakujące godziny i starsze dane
 
 - eBOK nie zawsze ma wszystkie godziny. Opcja *Konfiguruj → Uzupełniaj brakujące godziny ze stanu wodomierza*

@@ -52,6 +52,20 @@
       "ostatnia_godzina": {
         "name": "Latest hourly reading"
       }
+    },
+    "event": {
+      "data_events": {
+        "name": "Data events",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_data": "New data",
+              "history_imported": "History imported",
+              "history_import_failed": "History import failed"
+            }
+          }
+        }
+      }
     }
   },
   "options": {

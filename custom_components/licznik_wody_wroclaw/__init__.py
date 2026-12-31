@@ -16,7 +16,7 @@ from .const import DOMAIN
 from .coordinator import MpwikCoordinator
 from .services import async_setup_services
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.EVENT]
 
 type MpwikConfigEntry = ConfigEntry[MpwikCoordinator]
 
