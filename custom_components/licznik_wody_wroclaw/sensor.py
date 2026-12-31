@@ -79,6 +79,18 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     async_add_entities(MpwikSensor(coordinator, description) for description in SENSORS)
 
+    # Czujnik dla każdego parametru jakości wody, także dodanego później.
+    znane: set[str] = set()
+
+    def dodaj_jakosc() -> None:
+        nowe = [n for n in coordinator.data.jakosc if n not in znane]
+        znane.update(nowe)
+        if nowe:
+            async_add_entities(MpwikJakosc(coordinator, n) for n in nowe)
+
+    dodaj_jakosc()
+    entry.async_on_unload(coordinator.async_add_listener(dodaj_jakosc))
+
 
 class MpwikSensor(CoordinatorEntity[MpwikCoordinator], SensorEntity):
     _attr_has_entity_name = True
@@ -105,3 +117,41 @@ class MpwikSensor(CoordinatorEntity[MpwikCoordinator], SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return self.entity_description.attrs_fn(self.coordinator.data)
+
+
+# Znane parametry jakości wody mają tłumaczone nazwy, pozostałe nazwę z eBOK.
+_KLUCZE = {"Magnez": "magnez", "Sód": "sod", "Twardość": "twardosc"}
+
+
+class MpwikJakosc(CoordinatorEntity[MpwikCoordinator], SensorEntity):
+    _attr_has_entity_name = True
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: MpwikCoordinator, parametr: str) -> None:
+        super().__init__(coordinator)
+        self._parametr = parametr
+        base_id = f"{coordinator.podmiot}_{coordinator.punkt}"
+        self._attr_unique_id = f"{base_id}_jakosc_{parametr}"
+        if klucz := _KLUCZE.get(parametr):
+            self._attr_translation_key = klucz
+        else:
+            self._attr_name = parametr
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, base_id)})
+        jednostka = coordinator.data.jakosc[parametr].get("jednostka") or ""
+        self._attr_native_unit_of_measurement = "mg/L" if jednostka.startswith("mg/l") else jednostka or None
+
+    @property
+    def _wpis(self) -> dict[str, Any]:
+        return self.coordinator.data.jakosc.get(self._parametr, {})
+
+    @property
+    def native_value(self) -> Any:
+        return self._wpis.get("wynik")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = {"norma": self._wpis.get("norma") or None, "nazwa_ebok": self._parametr}
+        if self._parametr == "Twardość" and self.native_value is not None:
+            attrs["stopnie_niemieckie_dH"] = round(self.native_value / 17.848, 1)
+        return attrs
