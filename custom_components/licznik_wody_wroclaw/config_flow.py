@@ -34,6 +34,8 @@ from .const import (
     CONF_BACKFILL_DAYS,
     CONF_COOKIE,
     CONF_FILL_GAPS,
+    CONF_SPLIT_ESTIMATE,
+    DEFAULT_SPLIT_ESTIMATE,
     DEFAULT_FILL_GAPS,
     CONF_KEEPALIVE_MINUTES,
     CONF_PODMIOT,
@@ -167,6 +169,7 @@ class MpwikOptionsFlow(OptionsFlowWithReload):
                 data={
                     CONF_KEEPALIVE_MINUTES: int(user_input[CONF_KEEPALIVE_MINUTES]),
                     CONF_FILL_GAPS: user_input[CONF_FILL_GAPS],
+                    CONF_SPLIT_ESTIMATE: user_input[CONF_SPLIT_ESTIMATE],
                 }
             )
         current = self.config_entry.options.get(CONF_KEEPALIVE_MINUTES, DEFAULT_KEEPALIVE_MINUTES)
@@ -186,6 +189,10 @@ class MpwikOptionsFlow(OptionsFlowWithReload):
                     vol.Required(
                         CONF_FILL_GAPS,
                         default=self.config_entry.options.get(CONF_FILL_GAPS, DEFAULT_FILL_GAPS),
+                    ): BooleanSelector(),
+                    vol.Required(
+                        CONF_SPLIT_ESTIMATE,
+                        default=self.config_entry.options.get(CONF_SPLIT_ESTIMATE, DEFAULT_SPLIT_ESTIMATE),
                     ): BooleanSelector(),
                 }
             ),

@@ -145,6 +145,10 @@ actions:
   prawdziwe wartości zastępują szacowane. Wyłączenie opcji usuwa dopisane wartości (suma to wtedy tylko
   godziny z eBOK). Zmiana opcji w obie strony przelicza całą historię. Skoki powyżej 0,5 m³ na godzinę
   (np. po wymianie wodomierza) nie są rozkładane.
+- Opcja *Szacowane godziny jako osobna statystyka* (domyślnie wyłączona) przenosi dopisane godziny do
+  `licznik_wody_wroclaw:<podmiot>_<punkt>_estimated`, a główna statystyka zawiera wtedy tylko pomiary z eBOK.
+  Dodaj tę drugą w panelu Energia jako kolejne źródło wody: będzie miała inny odcień, a suma obu się nie zmienia.
+  Po wyłączeniu opcji dopisane godziny wracają do głównej statystyki, a szacunek jest zerowany.
 - Akcja `licznik_wody_wroclaw.import_history` z polem *Od daty* pobiera dane ponownie od wybranego dnia
   (np. starszą historię albo poprawione w eBOK wartości). Działa w tle, rok danych to kilka minut.
   Akcję uruchomisz w *Narzędzia deweloperskie → Akcje*. Przyjmuje datę z ostatnich 10 lat, a drugiego importu

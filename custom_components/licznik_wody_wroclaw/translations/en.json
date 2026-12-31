@@ -80,11 +80,13 @@
         "title": "Options",
         "data": {
           "keepalive_minutes": "Session keep-alive interval (minutes)",
-          "fill_gaps": "Fill missing hours from the meter reading"
+          "fill_gaps": "Fill missing hours from the meter reading",
+          "split_estimate": "Estimated hours as a separate statistic"
         },
         "data_description": {
           "keepalive_minutes": "How often to ping eBOK so the session does not expire (it expires after ~45 min of inactivity). Recommended 5–15.",
-          "fill_gaps": "When hours are missing in the eBOK, the difference of meter readings is spread evenly over them. Changing this also recalculates the existing history."
+          "fill_gaps": "When hours are missing in the eBOK, the difference of meter readings is spread evenly over them. Changing this also recalculates the existing history.",
+          "split_estimate": "Hours filled from the meter reading go to the \"(szacunek)\" statistic. Add it to the Energy dashboard as a second water source to see them in another shade."
         }
       }
     }
