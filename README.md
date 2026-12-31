@@ -49,6 +49,54 @@ Gdy Home Assistant był wyłączony dłużej niż ok. 45 minut, sesja eBOK najpe
 
 Jeśli sesja jeszcze działa, punkt 3 następuje od razu po starcie.
 
+### Powiadomienie o wygaśnięciu sesji
+
+Gdy sesja wygaśnie, HA zakłada w *Naprawach* zgłoszenie o ponownym uwierzytelnieniu. Ta automatyzacja reaguje
+na to zgłoszenie: pokazuje powiadomienie w HA i na telefonie, a po zalogowaniu oba usuwa.
+Zamień `notify.mobile_app_twoj_telefon` na akcję swojego telefonu (aplikacja Home Assistant).
+
+```yaml
+alias: MPWiK – sesja eBOK wygasła
+mode: queued
+triggers:
+  - trigger: event
+    event_type: repairs_issue_registry_updated
+    event_data:
+      domain: homeassistant
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.issue_id.startswith('config_entry_reauth_licznik_wody_wroclaw_') }}"
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ trigger.event.data.action == 'remove' }}"
+    then:
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: mpwik_sesja
+      - action: notify.mobile_app_twoj_telefon
+        data:
+          message: clear_notification
+          data:
+            tag: mpwik_sesja
+    else:
+      - action: persistent_notification.create
+        data:
+          notification_id: mpwik_sesja
+          title: "Wodomierz MPWiK: zaloguj się w eBOK"
+          message: >-
+            Sesja wygasła i odczyty wody nie są pobierane.
+            [Zaloguj się w eBOK](https://ebok.mpwik.wroc.pl) i podaj nowe ciasteczko.
+      - action: notify.mobile_app_twoj_telefon
+        data:
+          title: "Wodomierz MPWiK: zaloguj się w eBOK"
+          message: Sesja wygasła i odczyty wody nie są pobierane.
+          data:
+            tag: mpwik_sesja
+            url: https://ebok.mpwik.wroc.pl
+            clickAction: https://ebok.mpwik.wroc.pl
+```
+
 ## Brakujące godziny i starsze dane
 
 - eBOK nie zawsze ma wszystkie godziny. Opcja *Konfiguruj → Uzupełniaj brakujące godziny ze stanu wodomierza*
