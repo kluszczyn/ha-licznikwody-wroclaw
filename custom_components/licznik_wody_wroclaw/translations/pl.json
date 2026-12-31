@@ -7,11 +7,13 @@
         "data": {
           "podmiot": "Kod podmiotu",
           "cookie": "Nagłówek Cookie",
-          "backfill_days": "Ile dni historii pobrać przy pierwszym uruchomieniu"
+          "backfill_days": "Ile dni historii pobrać przy pierwszym uruchomieniu",
+          "history_from": "Importuj dane od daty (opcjonalnie)"
         },
         "data_description": {
           "podmiot": "Liczba z parametru ?p= w adresie eBOK, np. 380281",
-          "cookie": "Np. JSESSIONID=...; SERVERG1=...; visid_incap_...=..."
+          "cookie": "Np. JSESSIONID=...; SERVERG1=...; visid_incap_...=...",
+          "history_from": "Zastępuje liczbę dni. Każdy rok historii to kilka minut pobierania przy pierwszym uruchomieniu."
         }
       },
       "punkt": {
@@ -31,7 +33,8 @@
     "error": {
       "invalid_auth": "Sesja nie jest zalogowana - sprawdź ciasteczko.",
       "cannot_connect": "Nie można połączyć się z eBOK.",
-      "no_points": "Brak aktywnych punktów sieci dla tego podmiotu."
+      "no_points": "Brak aktywnych punktów sieci dla tego podmiotu.",
+      "date_in_future": "Data nie może być z przyszłości."
     },
     "abort": {
       "already_configured": "Ten punkt jest już skonfigurowany.",

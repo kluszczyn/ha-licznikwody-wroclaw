@@ -9,6 +9,8 @@ CONF_PODMIOT = "podmiot"
 CONF_PUNKT = "punkt"
 CONF_ADRES = "adres"
 CONF_BACKFILL_DAYS = "backfill_days"
+# Opcjonalna data początku historii (RRRR-MM-DD), zastępuje liczbę dni.
+CONF_HISTORY_FROM = "history_from"
 
 DEFAULT_BACKFILL_DAYS = 30
 MAX_BACKFILL_DAYS = 365

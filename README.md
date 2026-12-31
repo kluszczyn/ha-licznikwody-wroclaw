@@ -43,7 +43,7 @@ uwierzytelnieniu i wystarczy wkleić nowe ciasteczko.
 1. HACS → menu ⋮ → *Custom repositories* → dodaj adres tego repozytorium, kategoria **Integration**.
 2. Zainstaluj „Licznik wody Wrocław” i zrestartuj Home Assistant.
 3. *Ustawienia → Urządzenia i usługi → Dodaj integrację → Licznik wody Wrocław*.
-4. Podaj **kod podmiotu** (liczba z parametru `?p=` w adresie eBOK), nagłówek `Cookie` oraz liczbę dni historii do pobrania.
+4. Podaj **kod podmiotu** (liczba z parametru `?p=` w adresie eBOK), nagłówek `Cookie` oraz liczbę dni historii do pobrania (albo datę, od której importować dane).
 5. Wybierz punkt sieci (wodomierz).
 6. *Ustawienia → Panele → Energia → Zużycie wody → Dodaj źródło wody* i wybierz statystykę **Licznik wody …**.
 

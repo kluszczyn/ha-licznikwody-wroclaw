@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 import logging
 from typing import Any
 
@@ -15,7 +16,9 @@ from homeassistant.config_entries import (
     OptionsFlowWithReload,
 )
 from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.selector import (
+    DateSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -32,6 +35,7 @@ from .const import (
     CONF_ADRES,
     CONF_BACKFILL_DAYS,
     CONF_COOKIE,
+    CONF_HISTORY_FROM,
     CONF_KEEPALIVE_MINUTES,
     CONF_PODMIOT,
     CONF_PUNKT,
@@ -83,6 +87,9 @@ class MpwikConfigFlow(ConfigFlow, domain=DOMAIN):
             errors, self._punkty = await self._validate(
                 user_input[CONF_COOKIE], user_input[CONF_PODMIOT]
             )
+            od = user_input.get(CONF_HISTORY_FROM)
+            if od and date.fromisoformat(od) > dt_util.now().date():
+                errors[CONF_HISTORY_FROM] = "date_in_future"
             if not errors:
                 self._user_input = user_input
                 return await self.async_step_punkt()
@@ -94,6 +101,7 @@ class MpwikConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_BACKFILL_DAYS, default=DEFAULT_BACKFILL_DAYS): NumberSelector(
                     NumberSelectorConfig(min=1, max=MAX_BACKFILL_DAYS, mode=NumberSelectorMode.BOX)
                 ),
+                vol.Optional(CONF_HISTORY_FROM): DateSelector(),
             }
         )
         return self.async_show_form(
@@ -108,9 +116,11 @@ class MpwikConfigFlow(ConfigFlow, domain=DOMAIN):
             podmiot = self._user_input[CONF_PODMIOT]
             await self.async_set_unique_id(f"{podmiot}_{punkt['numer']}")
             self._abort_if_unique_id_configured()
+            od = self._user_input.get(CONF_HISTORY_FROM)
             return self.async_create_entry(
                 title=punkt["adres"],
                 data={
+                    **({CONF_HISTORY_FROM: od} if od else {}),
                     CONF_PODMIOT: podmiot,
                     CONF_COOKIE: self._user_input[CONF_COOKIE].strip(),
                     CONF_BACKFILL_DAYS: int(self._user_input[CONF_BACKFILL_DAYS]),

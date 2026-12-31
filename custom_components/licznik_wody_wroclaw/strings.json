@@ -7,11 +7,13 @@
         "data": {
           "podmiot": "Customer code",
           "cookie": "Cookie header",
-          "backfill_days": "Days of history to import on first run"
+          "backfill_days": "Days of history to import on first run",
+          "history_from": "Importuj dane od daty (opcjonalnie)"
         },
         "data_description": {
           "podmiot": "Number from the ?p= parameter in the eBOK URL, e.g. 380281",
-          "cookie": "E.g. JSESSIONID=...; SERVERG1=...; visid_incap_...=..."
+          "cookie": "E.g. JSESSIONID=...; SERVERG1=...; visid_incap_...=...",
+          "history_from": "Zastępuje liczbę dni. Każdy rok historii to kilka minut pobierania przy pierwszym uruchomieniu."
         }
       },
       "punkt": {
@@ -31,7 +33,8 @@
     "error": {
       "invalid_auth": "Session is not logged in - check the cookie.",
       "cannot_connect": "Cannot connect to eBOK.",
-      "no_points": "No active service points for this customer."
+      "no_points": "No active service points for this customer.",
+      "date_in_future": "Data nie może być z przyszłości."
     },
     "abort": {
       "already_configured": "This service point is already configured.",
