@@ -15,9 +15,10 @@ Dzięki temu dane da się pokazać w panelu **Energia → Zużycie wody**.
 - Sensory:
   - *Stan wodomierza* (m³, `total_increasing`)
   - *Ostatni odczyt godzinowy* – data i godzina ostatniego odczytu (koniec godziny)
-  - *Dzienne zużycie wody* – suma zużycia w dniu ostatniego odczytu, do jego godziny
-    (doba liczona jak w eBOK: od 23:00 dnia poprzedniego)
-  - *Godzinowe zużycie wody* – zużycie w godzinie ostatniego odczytu
+  - *Zużycie w ostatnim dniu z danymi* – suma godzin z ostatniego dnia, dla którego eBOK ma odczyty (zwykle 1–3 dni
+    wstecz, nie dzisiaj); atrybut `dzien` mówi który. Rośnie, gdy dochodzą godziny tego dnia, i zaczyna od nowa
+    przy następnym. Doba jak w eBOK: od 23:00 dnia poprzedniego. Wykres dzienny daje panel Energia lub statystyka.
+  - *Zużycie w ostatniej godzinie z danymi* – zużycie w godzinie ostatniego odczytu
 - Parametry **jakości wody** (np. magnez, sód, twardość; przy twardości atrybut w °dH).
 - **Kalendarz** awarii i planowanych wyłączeń wody.
 

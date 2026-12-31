@@ -47,10 +47,10 @@
         "name": "Meter reading"
       },
       "zuzycie_dzienne": {
-        "name": "Daily water usage"
+        "name": "Usage on latest day with data"
       },
       "zuzycie_godzinowe": {
-        "name": "Hourly water usage"
+        "name": "Usage in latest hour with data"
       },
       "ostatnia_godzina": {
         "name": "Latest hourly reading"
