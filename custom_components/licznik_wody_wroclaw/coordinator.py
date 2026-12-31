@@ -93,6 +93,8 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         self._last_fetch: datetime | None = None
         # pierwszy import po starcie przelicza całą historię, żeby opcja zadziałała też wstecz
         self._cala_historia = True
+        self._blokada = asyncio.Lock()
+        self.import_w_toku = False
         self._data = MpwikData()
 
     async def _async_update_data(self) -> MpwikData:
@@ -122,7 +124,10 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             )
 
     async def _fetch(self) -> None:
-        await self._import_hourly(dt_util.now(_TZ).date())
+        # gdy trwa ręczny import historii, zwykłe pobranie go nie dubluje
+        if not self._blokada.locked():
+            async with self._blokada:
+                await self._import_hourly(dt_util.now(_TZ).date())
         await self._jakosc_wody()
         await self._zdarzenia()
 
@@ -157,7 +162,21 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
                     raise
                 await asyncio.sleep(10)
 
-    async def _import_hourly(self, today: date) -> None:
+    async def async_import_history(self, od: date) -> None:
+        """Pobiera historię od podanej daty i przelicza sumy (akcja import_history)."""
+        try:
+            async with self._blokada:
+                await self._import_hourly(dt_util.now(_TZ).date(), od)
+            self.async_update_listeners()
+            _LOGGER.info("Import historii od %s zakończony", od)
+        except MpwikAuthError:
+            self.config_entry.async_start_reauth(self.hass)
+        except MpwikError as err:
+            _LOGGER.error("Import historii od %s nieudany: %s", od, err)
+        finally:
+            self.import_w_toku = False
+
+    async def _import_hourly(self, today: date, od_daty: date | None = None) -> None:
         """Dopisuje nowe godziny do statystyk zewnętrznych (panel Energia -> Woda).
 
         Przy okazji aktualizuje wartości sensorów. Zużycie dzienne liczymy z odczytów
@@ -180,6 +199,9 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
                 day = date.fromisoformat(od)
             else:
                 day = today - timedelta(days=backfill)
+
+        if od_daty:
+            day = od_daty
 
         # początek godziny -> (zużycie, wskazanie)
         pobrane: dict[datetime, tuple[float, float | None]] = {}
@@ -215,7 +237,7 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         if not pobrane:
             return
         # Sumę liczymy od nowa od pierwszej pobranej godziny, razem z godzinami już zapisanymi.
-        pierwsza = datetime(2000, 1, 1, tzinfo=UTC) if self._cala_historia else min(pobrane)
+        pierwsza = datetime(2000, 1, 1, tzinfo=UTC) if od_daty or self._cala_historia else min(pobrane)
         zapisane = await recorder.async_add_executor_job(
             statistics_during_period,
             self.hass,
@@ -238,6 +260,7 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         total = kotwica[3] - kotwica[1] if kotwica else next((w[3] for w in reversed(wiersze) if w[0] < od), 0.0)
         godziny = {start: (z, stan) for start, z, stan, _ in wiersze if start >= od and stan is not None}
         godziny.update(pobrane)
+        godziny = _popraw_litry(godziny)
         if self.config_entry.options.get(CONF_FILL_GAPS, DEFAULT_FILL_GAPS):
             godziny = _dopelnij(godziny)
         # wcześniej dopisane godziny, które już nie są potrzebne, muszą dostać nową sumę
@@ -263,6 +286,26 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         )
         async_add_external_statistics(self.hass, metadata, stats)
         self._cala_historia = False
+
+
+def _popraw_litry(godziny: dict) -> dict:
+    """eBOK potrafi podać wskazanie w litrach zamiast w m3 (np. 160256 zamiast 160,256)."""
+    wynik = dict(godziny)
+    poprzedni = None  # ostatnie poprawne wskazanie
+    po_bledzie = False
+    for start in sorted(godziny):
+        zuzycie, wskazanie = godziny[start]
+        if wskazanie is None:
+            continue
+        if poprzedni and wskazanie > 100 * poprzedni:
+            wskazanie /= 1000
+            wynik[start] = (wskazanie - poprzedni, wskazanie)
+            po_bledzie = True
+        elif po_bledzie:
+            wynik[start] = (wskazanie - poprzedni, wskazanie)
+            po_bledzie = False
+        poprzedni = wskazanie
+    return wynik
 
 
 def _dopelnij(godziny: dict) -> dict:

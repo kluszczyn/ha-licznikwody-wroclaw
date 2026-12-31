@@ -7,12 +7,14 @@ from aiohttp import CookieJar
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import MpwikClient
-from .const import CONF_COOKIE, CONF_WEBHOOK_ID
+from .const import CONF_COOKIE, CONF_WEBHOOK_ID, DOMAIN
 from .cookie_webhook import async_register_webhook, async_unregister_webhook
 from .coordinator import MpwikCoordinator
+from .services import async_setup_services
 
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR]
 
@@ -23,6 +25,14 @@ def create_client(hass: HomeAssistant, cookie: str) -> MpwikClient:
     """Klient z własnym słoikiem ciasteczek (sesja eBOK nie może być współdzielona)."""
     session = async_create_clientsession(hass, cookie_jar=CookieJar())
     return MpwikClient(session, cookie)
+
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MpwikConfigEntry) -> bool:
