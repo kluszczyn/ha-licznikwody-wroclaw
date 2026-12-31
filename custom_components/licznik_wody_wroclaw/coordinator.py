@@ -222,22 +222,29 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             None,
             {"sum", "state"},
         )
-        total = poprzednia = 0.0
-        godziny: dict[datetime, tuple[float, float | None]] = {}
+        # Godziny ze wskazaniem są prawdziwe. Te bez wskazania dopisaliśmy sami, więc liczymy je od nowa.
+        wiersze = []
+        poprzednia = 0.0
         for row in zapisane.get(self.statistic_id, []):
             suma = row["sum"] or 0.0
-            if row["start"] < pierwsza.timestamp():
-                total = suma
-            else:
-                godziny[dt_util.utc_from_timestamp(row["start"])] = (suma - poprzednia, row.get("state"))
+            wiersze.append((dt_util.utc_from_timestamp(row["start"]), suma - poprzednia, row.get("state"), suma))
             poprzednia = suma
+        kotwica = next((w for w in reversed(wiersze) if w[0] < pierwsza and w[2] is not None), None)
+        od = kotwica[0] if kotwica else pierwsza
+        total = kotwica[3] - kotwica[1] if kotwica else next((w[3] for w in reversed(wiersze) if w[0] < od), 0.0)
+        godziny = {start: (z, stan) for start, z, stan, _ in wiersze if start >= od and stan is not None}
         godziny.update(pobrane)
+        godziny = _dopelnij(godziny)
+        # wcześniej dopisane godziny, które już nie są potrzebne, muszą dostać nową sumę
+        for start, *_ in wiersze:
+            if start >= od:
+                godziny.setdefault(start, (0.0, None))
 
         stats: list[StatisticData] = []
         for start in sorted(godziny):
             zuzycie, wskazanie = godziny[start]
-            total = round(total + zuzycie, 3)
-            stats.append(StatisticData(start=start, state=wskazanie, sum=total))
+            total += zuzycie
+            stats.append(StatisticData(start=start, state=wskazanie, sum=round(total, 3)))
 
         _LOGGER.debug("Import %d godzin do %s", len(stats), self.statistic_id)
         metadata = StatisticMetaData(
@@ -250,6 +257,29 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             unit_of_measurement=UnitOfVolume.CUBIC_METERS,
         )
         async_add_external_statistics(self.hass, metadata, stats)
+
+
+def _dopelnij(godziny: dict) -> dict:
+    """Uzupełnia dziury w godzinowych tak, żeby suma zgadzała się ze stanem wodomierza.
+
+    Różnicę wskazań, której nie tłumaczy zużycie, rozkłada po równo na brakujące godziny.
+    Dopisane godziny nie mają wskazania. Skoki ponad 0,5 m3 na godzinę (np. wymiana
+    wodomierza) zostają bez zmian.
+    """
+    wynik = dict(godziny)
+    poprzedni = None  # (początek godziny, wskazanie)
+    for start in sorted(godziny):
+        zuzycie, wskazanie = godziny[start]
+        if wskazanie is None:
+            continue
+        if poprzedni:
+            n = int((start - poprzedni[0]).total_seconds() // 3600) - 1
+            brak = wskazanie - poprzedni[1] - zuzycie
+            if n > 0 and 0.001 < brak <= 0.5 * n:
+                for i in range(1, n + 1):
+                    wynik[poprzedni[0] + timedelta(hours=i)] = (brak / n, None)
+        poprzedni = (start, wskazanie)
+    return wynik
 
 
 def _to_utc(local_naive: datetime) -> datetime:
