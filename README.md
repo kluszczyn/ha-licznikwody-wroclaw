@@ -97,6 +97,16 @@ actions:
             clickAction: https://ebok.mpwik.wroc.pl
 ```
 
+## Czujniki diagnostyczne
+
+| Czujnik | Stan | Atrybuty |
+|---|---|---|
+| *Ostatnie zapytanie do eBOK* | czas ostatniego pobrania odczytów | `result`, `error`, `days_queried`, `first_day`, `last_day`, `hours_received`, `new_hours`, `next_fetch` |
+| *Ostatnie nowe dane* | czas pobrania, które przyniosło nowe godziny | `new_hours`, `consumption` (m³), `first_reading`, `last_reading`, `meter_reading`, `delay_hours` |
+
+`delay_hours` to czas od końca ostatniej nowej godziny do jej pobrania. `next_fetch` to najwcześniejsza pora
+następnego pobrania; faktycznie następuje przy kolejnym podtrzymaniu sesji.
+
 ## Zdarzenia
 
 Encja *Zdarzenia danych* (`event`) zgłasza:
