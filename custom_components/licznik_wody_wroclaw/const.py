@@ -5,6 +5,9 @@ from datetime import timedelta
 DOMAIN = "licznik_wody_wroclaw"
 
 CONF_COOKIE = "cookie"
+# Opcja: brakujące godziny uzupełniane ze stanu wodomierza.
+CONF_FILL_GAPS = "fill_gaps"
+DEFAULT_FILL_GAPS = True
 CONF_PODMIOT = "podmiot"
 CONF_PUNKT = "punkt"
 CONF_ADRES = "adres"

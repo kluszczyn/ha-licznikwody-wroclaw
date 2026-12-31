@@ -16,6 +16,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -32,6 +33,8 @@ from .const import (
     CONF_ADRES,
     CONF_BACKFILL_DAYS,
     CONF_COOKIE,
+    CONF_FILL_GAPS,
+    DEFAULT_FILL_GAPS,
     CONF_KEEPALIVE_MINUTES,
     CONF_PODMIOT,
     CONF_PUNKT,
@@ -161,7 +164,10 @@ class MpwikOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(
-                data={CONF_KEEPALIVE_MINUTES: int(user_input[CONF_KEEPALIVE_MINUTES])}
+                data={
+                    CONF_KEEPALIVE_MINUTES: int(user_input[CONF_KEEPALIVE_MINUTES]),
+                    CONF_FILL_GAPS: user_input[CONF_FILL_GAPS],
+                }
             )
         current = self.config_entry.options.get(CONF_KEEPALIVE_MINUTES, DEFAULT_KEEPALIVE_MINUTES)
         return self.async_show_form(
@@ -176,7 +182,11 @@ class MpwikOptionsFlow(OptionsFlowWithReload):
                             mode=NumberSelectorMode.BOX,
                             unit_of_measurement="min",
                         )
-                    )
+                    ),
+                    vol.Required(
+                        CONF_FILL_GAPS,
+                        default=self.config_entry.options.get(CONF_FILL_GAPS, DEFAULT_FILL_GAPS),
+                    ): BooleanSelector(),
                 }
             ),
         )

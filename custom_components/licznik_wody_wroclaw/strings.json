@@ -59,10 +59,12 @@
       "init": {
         "title": "Options",
         "data": {
-          "keepalive_minutes": "Session keep-alive interval (minutes)"
+          "keepalive_minutes": "Session keep-alive interval (minutes)",
+          "fill_gaps": "Uzupełniaj brakujące godziny ze stanu wodomierza"
         },
         "data_description": {
-          "keepalive_minutes": "How often to ping eBOK so the session does not expire (it expires after ~45 min of inactivity). Recommended 5–15."
+          "keepalive_minutes": "How often to ping eBOK so the session does not expire (it expires after ~45 min of inactivity). Recommended 5–15.",
+          "fill_gaps": "Gdy w eBOK brakuje godzin, różnica wskazań jest rozkładana po równo na te godziny. Zmiana przelicza też dotychczasową historię."
         }
       }
     }
