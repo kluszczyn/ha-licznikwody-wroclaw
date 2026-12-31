@@ -38,6 +38,19 @@ uwierzytelnieniu i wystarczy wkleić nowe ciasteczko.
 > Nie klikaj „Wyloguj” w przeglądarce, z której skopiowałeś ciasteczko, bo to zakończy także sesję integracji.
 > Najlepiej po skopiowaniu po prostu zamknij kartę.
 
+## Rozszerzenie Chrome (opcjonalne)
+
+Po zalogowaniu w eBOK samo wysyła ciasteczko sesji do Home Assistant, więc nie trzeba go kopiować
+z narzędzi deweloperskich. Dodaj najpierw integrację (pierwsze ciasteczko wklejasz ręcznie).
+
+1. Pobierz [mpwik-chrome-extension.zip](dist/mpwik-chrome-extension.zip) i rozpakuj.
+2. W `chrome://extensions` włącz „Tryb dewelopera”, kliknij „Załaduj rozpakowane” i wskaż rozpakowany folder.
+3. W HA otwórz *Licznik wody Wrocław → Konfiguruj*, skopiuj adres i wklej go w opcjach rozszerzenia.
+4. Zaloguj się w eBOK. Ikona pokaże `OK` albo `!` (opis po najechaniu).
+
+Webhook przyjmuje tylko połączenia z sieci lokalnej i zapisuje ciasteczko dopiero po sprawdzeniu go w eBOK.
+Przy adresie `http://` ciasteczko idzie przez sieć domową bez szyfrowania.
+
 ## Instalacja (HACS)
 
 1. HACS → menu ⋮ → *Custom repositories* → dodaj adres tego repozytorium, kategoria **Integration**.

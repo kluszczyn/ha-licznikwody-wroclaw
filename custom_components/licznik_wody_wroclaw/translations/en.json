@@ -80,7 +80,8 @@
         },
         "data_description": {
           "keepalive_minutes": "How often to ping eBOK so the session does not expire (it expires after ~45 min of inactivity). Recommended 5–15."
-        }
+        },
+        "description": "Address for the Chrome extension (works only from the local network, keep it secret):\n\n`{webhook_url}`"
       }
     }
   }

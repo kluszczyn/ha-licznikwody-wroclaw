@@ -6,7 +6,8 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "recorder"
+    "recorder",
+    "webhook"
   ],
   "documentation": "https://github.com/MaciekWro/ha-licznikwody-wroclaw",
   "integration_type": "service",

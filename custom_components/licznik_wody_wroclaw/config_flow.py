@@ -9,6 +9,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components import webhook
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -28,6 +29,7 @@ from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
 )
+from homeassistant.helpers.network import NoURLAvailableError
 
 from . import create_client
 from .api import MpwikAuthError, MpwikError
@@ -39,6 +41,7 @@ from .const import (
     CONF_KEEPALIVE_MINUTES,
     CONF_PODMIOT,
     CONF_PUNKT,
+    CONF_WEBHOOK_ID,
     DEFAULT_BACKFILL_DAYS,
     DEFAULT_KEEPALIVE_MINUTES,
     DOMAIN,
@@ -174,8 +177,15 @@ class MpwikOptionsFlow(OptionsFlowWithReload):
                 data={CONF_KEEPALIVE_MINUTES: int(user_input[CONF_KEEPALIVE_MINUTES])}
             )
         current = self.config_entry.options.get(CONF_KEEPALIVE_MINUTES, DEFAULT_KEEPALIVE_MINUTES)
+        adres = "-"
+        if webhook_id := self.config_entry.data.get(CONF_WEBHOOK_ID):
+            try:
+                adres = webhook.async_generate_url(self.hass, webhook_id)
+            except NoURLAvailableError:
+                adres = webhook.async_generate_path(webhook_id)
         return self.async_show_form(
             step_id="init",
+            description_placeholders={"webhook_url": adres},
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_KEEPALIVE_MINUTES, default=current): NumberSelector(
