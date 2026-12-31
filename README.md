@@ -38,6 +38,25 @@ uwierzytelnieniu i wystarczy wkleić nowe ciasteczko.
 > Nie klikaj „Wyloguj” w przeglądarce, z której skopiowałeś ciasteczko, bo to zakończy także sesję integracji.
 > Najlepiej po skopiowaniu po prostu zamknij kartę.
 
+## Po przerwie w działaniu
+
+Gdy Home Assistant był wyłączony dłużej niż ok. 45 minut, sesja eBOK najpewniej wygasła. Po starcie:
+
+1. HA pokazuje powiadomienie o ponownym uwierzytelnieniu, a sensory są niedostępne. Historia w statystykach zostaje.
+2. Zaloguj się w eBOK i podaj integracji nowe ciasteczko.
+3. Integracja sama pobiera wszystkie dni od ostatniego zapisanego odczytu do dziś, bez względu na długość przerwy,
+   i przelicza sumy. Niczego nie trzeba dodawać ani usuwać.
+
+Jeśli sesja jeszcze działa, punkt 3 następuje od razu po starcie.
+
+## Brakujące godziny i starsze dane
+
+- eBOK nie zawsze ma wszystkie godziny. Opcja *Konfiguruj → Uzupełniaj brakujące godziny ze stanu wodomierza*
+  (domyślnie włączona) rozkłada różnicę wskazań po równo na brakujące godziny, więc suma zużycia zgadza się
+  z licznikiem. Wartości w tych godzinach są szacowane.
+- Akcja `licznik_wody_wroclaw.import_history` z polem *Od daty* pobiera dane ponownie od wybranego dnia
+  (np. starszą historię albo poprawione w eBOK wartości). Działa w tle, rok danych to kilka minut.
+
 ## Instalacja (HACS)
 
 1. HACS → menu ⋮ → *Custom repositories* → dodaj adres tego repozytorium, kategoria **Integration**.
