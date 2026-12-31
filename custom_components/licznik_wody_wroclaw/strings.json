@@ -68,5 +68,17 @@
         }
       }
     }
+  },
+  "services": {
+    "import_history": {
+      "name": "Importuj historię",
+      "description": "Pobiera dane z eBOK od wybranej daty i przelicza sumy. Działa w tle, każdy rok to kilka minut.",
+      "fields": {
+        "from_date": {
+          "name": "Od daty",
+          "description": "Pierwszy dzień do pobrania."
+        }
+      }
+    }
   }
 }

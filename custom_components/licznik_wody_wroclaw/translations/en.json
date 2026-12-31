@@ -68,5 +68,17 @@
         }
       }
     }
+  },
+  "services": {
+    "import_history": {
+      "name": "Import history",
+      "description": "Downloads eBOK data from the chosen date and recalculates the totals. Runs in the background, each year takes a few minutes.",
+      "fields": {
+        "from_date": {
+          "name": "From date",
+          "description": "First day to download."
+        }
+      }
+    }
   }
 }

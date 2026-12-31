@@ -1,0 +1,6 @@
+import_history:
+  fields:
+    from_date:
+      required: true
+      selector:
+        date:
