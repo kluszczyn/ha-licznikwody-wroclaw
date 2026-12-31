@@ -31,6 +31,7 @@ from .const import (
     CONF_ADRES,
     CONF_BACKFILL_DAYS,
     CONF_COOKIE,
+    CONF_HISTORY_FROM,
     CONF_KEEPALIVE_MINUTES,
     CONF_PODMIOT,
     CONF_PUNKT,
@@ -133,7 +134,10 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             last_start = None
             total = 0.0
             backfill = self.config_entry.data.get(CONF_BACKFILL_DAYS, DEFAULT_BACKFILL_DAYS)
-            day = today - timedelta(days=backfill)
+            if od := self.config_entry.data.get(CONF_HISTORY_FROM):
+                day = date.fromisoformat(od)
+            else:
+                day = today - timedelta(days=backfill)
 
         stats: list[StatisticData] = []
         prev_end: datetime | None = None
