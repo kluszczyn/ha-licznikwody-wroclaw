@@ -51,6 +51,20 @@
       },
       "ostatnia_godzina": {
         "name": "Latest hourly reading"
+      },
+      "magnez": {
+        "name": "Magnesium"
+      },
+      "sod": {
+        "name": "Sodium"
+      },
+      "twardosc": {
+        "name": "Hardness"
+      }
+    },
+    "calendar": {
+      "zdarzenia": {
+        "name": "Outages"
       }
     }
   },

@@ -13,7 +13,7 @@ from .api import MpwikClient
 from .const import CONF_COOKIE
 from .coordinator import MpwikCoordinator
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.CALENDAR]
 
 type MpwikConfigEntry = ConfigEntry[MpwikCoordinator]
 

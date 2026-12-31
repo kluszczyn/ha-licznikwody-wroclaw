@@ -16,6 +16,8 @@ Dzięki temu dane da się pokazać w panelu **Energia → Zużycie wody**.
   - *Dzienne zużycie wody* – suma zużycia w dniu ostatniego odczytu, do jego godziny
     (doba liczona jak w eBOK: od 23:00 dnia poprzedniego)
   - *Godzinowe zużycie wody* – zużycie w godzinie ostatniego odczytu
+- Parametry **jakości wody** (np. magnez, sód, twardość; przy twardości atrybut w °dH).
+- **Kalendarz** awarii i planowanych wyłączeń wody.
 
 ## Ważne: logowanie
 
@@ -81,6 +83,8 @@ Ikona leży w `custom_components/licznik_wody_wroclaw/brand/` (nowsze wersje HA 
 | `GET /frontend-api/v1/podmioty/{p}/punkty-sieci?status=AKTYWNE` | punkty sieci |
 | `GET .../punkty-sieci/{punkt}/odczyty/godzinowe?dataOd=…&dataDo=…` | odczyty godzinowe, **maks. 1 doba na zapytanie** |
 | `GET .../punkty-sieci/{punkt}/odczyty/dobowe?dataOd=…&dataDo=…` | odczyty dobowe |
+| `GET .../punkty-sieci/{punkt}/jakosc-wody` | parametry jakości wody |
+| `GET /frontend-api/v1/podmioty/{p}/zdarzenia-sieci` | awarie i planowane wyłączenia |
 
 Numer punktu `0670/5550` trafia do URL jako `0670-5550`. Czasy są lokalne (Europe/Warsaw) i oznaczają koniec godziny.
 

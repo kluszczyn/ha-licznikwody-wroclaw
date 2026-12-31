@@ -136,6 +136,20 @@ class MpwikClient:
         )
         return data.get("liczniki", [])
 
+    async def zdarzenia_sieci(self, podmiot: str) -> list[dict[str, Any]] | None:
+        """Awarie i planowane wyłączenia. None, gdy eBOK ich nie udostępnia."""
+        data = await self._get(f"/podmioty/{podmiot}/zdarzenia-sieci")
+        if not data.get("status", {}).get("dostepna"):
+            return None
+        return data.get("zdarzenia_sieci", [])
+
+    async def jakosc_wody(self, podmiot: str, punkt: str) -> list[dict[str, Any]]:
+        """Parametry jakości wody dla punktu sieci."""
+        data = await self._get(f"/podmioty/{podmiot}/punkty-sieci/{punkt_do_url(punkt)}/jakosc-wody")
+        if not data.get("status", {}).get("dostepna"):
+            return []
+        return data.get("parametry", [])
+
     async def odczyty_godzinowe(self, podmiot: str, punkt: str, dzien: date) -> list[Odczyt]:
         """Odczyty godzinowe z jednego dnia (API nie przyjmuje dłuższych zakresów).
 

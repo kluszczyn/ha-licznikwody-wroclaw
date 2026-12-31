@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 import logging
 from zoneinfo import ZoneInfo
@@ -61,6 +61,9 @@ class MpwikData:
     zuzycie_dzienne: float | None = None
     zuzycie_dzienne_dzien: date | None = None
     licznik: str | None = None
+    # jakość wody: nazwa parametru -> wpis z eBOK
+    jakosc: dict[str, dict] = field(default_factory=dict)
+    zdarzenia: list[dict] = field(default_factory=list)
 
 
 class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
@@ -113,6 +116,27 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
 
     async def _fetch(self) -> None:
         await self._import_hourly(dt_util.now(_TZ).date())
+        await self._jakosc_wody()
+        await self._zdarzenia()
+
+    async def _zdarzenia(self) -> None:
+        try:
+            zdarzenia = await self.client.zdarzenia_sieci(self.podmiot)
+        except MpwikError as err:
+            _LOGGER.warning("Nie udało się pobrać zdarzeń sieci: %s", err)
+            return
+        if zdarzenia is not None:
+            self._data.zdarzenia = zdarzenia
+
+    async def _jakosc_wody(self) -> None:
+        """Błąd tego zapytania nie może zatrzymać odczytów (sesję sprawdza session_info)."""
+        try:
+            parametry = await self.client.jakosc_wody(self.podmiot, self.punkt)
+        except MpwikError as err:
+            _LOGGER.warning("Nie udało się pobrać jakości wody: %s", err)
+            return
+        if parametry:
+            self._data.jakosc = {p["nazwa"]: p for p in parametry}
 
     async def _import_hourly(self, today: date) -> None:
         """Dopisuje nowe godziny do statystyk zewnętrznych (panel Energia -> Woda).
