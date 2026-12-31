@@ -36,6 +36,8 @@ from .const import (
     CONF_COOKIE,
     CONF_HISTORY_FROM,
     CONF_FILL_GAPS,
+    CONF_SPLIT_ESTIMATE,
+    DEFAULT_SPLIT_ESTIMATE,
     DEFAULT_FILL_GAPS,
     CONF_KEEPALIVE_MINUTES,
     CONF_PODMIOT,
@@ -98,6 +100,7 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         self.podmiot: str = entry.data[CONF_PODMIOT]
         self.punkt: str = entry.data[CONF_PUNKT]
         self.statistic_id = f"{DOMAIN}:{slugify(f'{self.podmiot}_{self.punkt}')}"
+        self.estimate_id = f"{self.statistic_id}_estimated"
         self._nastepne_pobranie: datetime | None = None
         self._nastepne_dziury: datetime | None = None
         # pierwszy import po starcie przelicza całą historię, żeby opcja zadziałała też wstecz
@@ -294,7 +297,7 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             self.hass,
             pierwsza - timedelta(days=400),
             None,
-            {self.statistic_id},
+            {self.statistic_id, self.estimate_id},
             "hour",
             None,
             {"sum", "state"},
@@ -319,25 +322,34 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             if start >= od:
                 godziny.setdefault(start, (0.0, None))
 
-        stats: list[StatisticData] = []
-        for start in sorted(godziny):
-            zuzycie, wskazanie = godziny[start]
-            total += zuzycie
-            stats.append(StatisticData(start=start, state=wskazanie, sum=round(total, 3)))
+        rozdziel = self.config_entry.options.get(CONF_SPLIT_ESTIMATE, DEFAULT_SPLIT_ESTIMATE)
+        stare_szacunki = zapisane.get(self.estimate_id, [])
+        total_szacunek = next(
+            (r["sum"] or 0.0 for r in reversed(stare_szacunki) if dt_util.utc_from_timestamp(r["start"]) < od),
+            0.0,
+        )
+        zmierzone, szacowane = _serie(godziny, pobrane, total, total_szacunek, rozdziel)
 
-        _LOGGER.debug("Import %d godzin do %s", len(stats), self.statistic_id)
+        _LOGGER.debug("Import %d godzin do %s", len(zmierzone), self.statistic_id)
+        nazwa = f"Licznik wody {self.config_entry.data.get(CONF_ADRES, self.punkt)}"
+        self._zapisz_statystyke(self.statistic_id, nazwa, zmierzone)
+        # Po wyłączeniu rozdzielania istniejącą serię zerujemy, żeby nic nie liczyło się podwójnie.
+        if rozdziel or stare_szacunki:
+            self._zapisz_statystyke(self.estimate_id, f"{nazwa} (szacunek)", szacowane)
+        self._cala_historia = False
+        self._zapisz_zdarzenie(pobrane, {w[0] for w in wiersze if w[2] is not None}, od_daty)
+
+    def _zapisz_statystyke(self, statistic_id: str, nazwa: str, stats: list[StatisticData]) -> None:
         metadata = StatisticMetaData(
             mean_type=StatisticMeanType.NONE,
             has_sum=True,
-            name=f"Licznik wody {self.config_entry.data.get(CONF_ADRES, self.punkt)}",
+            name=nazwa,
             source=DOMAIN,
-            statistic_id=self.statistic_id,
+            statistic_id=statistic_id,
             unit_class=VolumeConverter.UNIT_CLASS,
             unit_of_measurement=UnitOfVolume.CUBIC_METERS,
         )
         async_add_external_statistics(self.hass, metadata, stats)
-        self._cala_historia = False
-        self._zapisz_zdarzenie(pobrane, {w[0] for w in wiersze if w[2] is not None}, od_daty)
 
     def _zapisz_zdarzenie(self, pobrane: dict, juz_zapisane: set, od_daty: date | None) -> None:
         nowe = [s for s, (_, wskazanie) in pobrane.items() if wskazanie is not None and s not in juz_zapisane]
@@ -413,6 +425,24 @@ def _dni_do_pobrania(godziny: list[datetime], dzis: date, z_dziurami: bool) -> l
                 dni.append(dzien)
             dzien += timedelta(days=1)
     return dni + [ostatni + timedelta(days=i) for i in range((dzis - ostatni).days + 1)]
+
+
+def _serie(
+    godziny: dict, pobrane: dict, total: float, total_szacunek: float, rozdziel: bool
+) -> tuple[list[StatisticData], list[StatisticData]]:
+    """Sumy narastające: zmierzone i (przy rozdzielaniu) dopisane godziny osobno."""
+    zmierzone: list[StatisticData] = []
+    szacowane: list[StatisticData] = []
+    for start in sorted(godziny):
+        zuzycie, wskazanie = godziny[start]
+        dopisane = rozdziel and wskazanie is None and start not in pobrane
+        if dopisane:
+            total_szacunek += zuzycie
+        else:
+            total += zuzycie
+        zmierzone.append(StatisticData(start=start, state=wskazanie, sum=round(total, 3)))
+        szacowane.append(StatisticData(start=start, sum=round(total_szacunek, 3)))
+    return zmierzone, szacowane
 
 
 def _dopelnij(godziny: dict) -> dict:

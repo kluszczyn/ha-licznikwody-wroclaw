@@ -10,6 +10,9 @@ CONF_WEBHOOK_ID = "webhook_id"
 # Opcja: brakujące godziny uzupełniane ze stanu wodomierza.
 CONF_FILL_GAPS = "fill_gaps"
 DEFAULT_FILL_GAPS = True
+# Opcja: godziny dopisane ze stanu wodomierza trafiają do osobnej statystyki.
+CONF_SPLIT_ESTIMATE = "split_estimate"
+DEFAULT_SPLIT_ESTIMATE = False
 CONF_PODMIOT = "podmiot"
 CONF_PUNKT = "punkt"
 CONF_ADRES = "adres"

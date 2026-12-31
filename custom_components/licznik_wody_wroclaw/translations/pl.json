@@ -97,11 +97,13 @@
         "title": "Opcje",
         "data": {
           "keepalive_minutes": "Podtrzymanie sesji co (minuty)",
-          "fill_gaps": "Uzupełniaj brakujące godziny ze stanu wodomierza"
+          "fill_gaps": "Uzupełniaj brakujące godziny ze stanu wodomierza",
+          "split_estimate": "Szacowane godziny jako osobna statystyka"
         },
         "data_description": {
           "keepalive_minutes": "Co ile minut odpytywać eBOK, żeby sesja nie wygasła (wygasa po ok. 45 min bez aktywności). Zalecane 5–15.",
-          "fill_gaps": "Gdy w eBOK brakuje godzin, różnica wskazań jest rozkładana po równo na te godziny. Zmiana przelicza też dotychczasową historię."
+          "fill_gaps": "Gdy w eBOK brakuje godzin, różnica wskazań jest rozkładana po równo na te godziny. Zmiana przelicza też dotychczasową historię.",
+          "split_estimate": "Godziny dopisane ze stanu wodomierza trafiają do statystyki „(szacunek)”. Dodaj ją w panelu Energia jako drugie źródło wody, żeby widzieć je innym odcieniem."
         },
         "description": "Adres dla rozszerzenia Chrome (działa tylko z sieci lokalnej, nie udostępniaj go):\n\n`{webhook_url}`"
       }
