@@ -21,7 +21,5 @@ MIN_KEEPALIVE_MINUTES = 1
 MAX_KEEPALIVE_MINUTES = 30
 # Pełne pobranie danych (dobowe + import godzinowych do statystyk).
 FETCH_INTERVAL = timedelta(hours=1)
-# Brak danych z dnia młodszego niż tyle dni = dane jeszcze nie dotarły, czekamy.
-DATA_DELAY_DAYS = 7
 
 TIMEZONE = "Europe/Warsaw"

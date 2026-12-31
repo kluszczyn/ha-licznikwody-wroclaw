@@ -17,6 +17,7 @@ from homeassistant.components.recorder.models import (
 from homeassistant.components.recorder.statistics import (
     async_add_external_statistics,
     get_last_statistics,
+    statistics_during_period,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfVolume
@@ -34,7 +35,6 @@ from .const import (
     CONF_KEEPALIVE_MINUTES,
     CONF_PODMIOT,
     CONF_PUNKT,
-    DATA_DELAY_DAYS,
     DEFAULT_BACKFILL_DAYS,
     DEFAULT_KEEPALIVE_MINUTES,
     DOMAIN,
@@ -44,6 +44,8 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 _TZ = ZoneInfo(TIMEZONE)
+# Tyle ostatnich dni czytamy przy każdym pobraniu: eBOK uzupełnia dziury z opóźnieniem.
+_REREAD_DAYS = 14
 # Ciasteczka, których zmiana oznacza nową sesję i warto ją zapisać w konfiguracji.
 _SESSION_COOKIES = ("JSESSIONID", "SERVERG1")
 
@@ -114,6 +116,18 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
     async def _fetch(self) -> None:
         await self._import_hourly(dt_util.now(_TZ).date())
 
+    async def _odczyty_z_ponowieniem(self, day: date):
+        """Długi import nie przepada przez pojedynczy błąd połączenia."""
+        for proba in range(3):
+            try:
+                return await self.client.odczyty_godzinowe(self.podmiot, self.punkt, day)
+            except MpwikAuthError:
+                raise
+            except MpwikError:
+                if proba == 2:
+                    raise
+                await asyncio.sleep(10)
+
     async def _import_hourly(self, today: date) -> None:
         """Dopisuje nowe godziny do statystyk zewnętrznych (panel Energia -> Woda).
 
@@ -121,26 +135,26 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         godzinowych (do godziny ostatniego odczytu), bo ostatni wpis endpointu dobowego
         bywa zerowy. Doba w eBOK trwa od 23:00 dnia poprzedniego do 23:00.
         """
-        last = await get_instance(self.hass).async_add_executor_job(
+        recorder = get_instance(self.hass)
+        last = await recorder.async_add_executor_job(
             get_last_statistics, self.hass, 1, self.statistic_id, True, {"sum"}
         )
         if rows := last.get(self.statistic_id):
-            last_start: datetime | None = dt_util.utc_from_timestamp(rows[0]["start"])
-            total = rows[0]["sum"] or 0.0
-            # o dzień wcześniej, żeby po restarcie odtworzyć zużycie dzienne
-            day = (last_start + timedelta(hours=1)).astimezone(_TZ).date() - timedelta(days=1)
+            last_end = dt_util.utc_from_timestamp(rows[0]["start"]) + timedelta(hours=1)
+            day = min(
+                last_end.astimezone(_TZ).date() - timedelta(days=1),
+                today - timedelta(days=_REREAD_DAYS),
+            )
         else:
-            last_start = None
-            total = 0.0
             backfill = self.config_entry.data.get(CONF_BACKFILL_DAYS, DEFAULT_BACKFILL_DAYS)
             day = today - timedelta(days=backfill)
 
-        stats: list[StatisticData] = []
+        # początek godziny -> (zużycie, wskazanie)
+        pobrane: dict[datetime, tuple[float, float | None]] = {}
         prev_end: datetime | None = None
         while day <= today:
-            odczyty = await self.client.odczyty_godzinowe(self.podmiot, self.punkt, day)
-            if not odczyty and (today - day).days < DATA_DELAY_DAYS:
-                break  # dane z tego dnia jeszcze nie dotarły - spróbujemy później
+            # pusty dzień nie kończy pętli: późniejsze dni mogą już mieć dane
+            odczyty = await self._odczyty_z_ponowieniem(day)
             # pierwszy odczyt to 23:00 dnia poprzedniego - należy do poprzedniej doby
             doba = [o for o in odczyty if o.data.date() == day and o.zuzycie is not None]
             if doba:
@@ -162,16 +176,41 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
                 if o.wskazanie is not None:
                     self._data.stan_wodomierza = o.wskazanie
                     self._data.stan_wodomierza_czas = end
-                start = end - timedelta(hours=1)
-                if last_start and start <= last_start:
-                    continue  # już zaimportowane
-                total = round(total + o.zuzycie, 3)
-                stats.append(StatisticData(start=start, state=o.wskazanie, sum=total))
+                pobrane[end - timedelta(hours=1)] = (o.zuzycie, o.wskazanie)
             day += timedelta(days=1)
             await asyncio.sleep(0.3)  # nie zasypujemy eBOK zapytaniami przy backfillu
 
-        if not stats:
+        if not pobrane:
             return
+        # Sumę liczymy od nowa od pierwszej pobranej godziny, razem z godzinami już zapisanymi.
+        pierwsza = min(pobrane)
+        zapisane = await recorder.async_add_executor_job(
+            statistics_during_period,
+            self.hass,
+            pierwsza - timedelta(days=400),
+            None,
+            {self.statistic_id},
+            "hour",
+            None,
+            {"sum", "state"},
+        )
+        total = poprzednia = 0.0
+        godziny: dict[datetime, tuple[float, float | None]] = {}
+        for row in zapisane.get(self.statistic_id, []):
+            suma = row["sum"] or 0.0
+            if row["start"] < pierwsza.timestamp():
+                total = suma
+            else:
+                godziny[dt_util.utc_from_timestamp(row["start"])] = (suma - poprzednia, row.get("state"))
+            poprzednia = suma
+        godziny.update(pobrane)
+
+        stats: list[StatisticData] = []
+        for start in sorted(godziny):
+            zuzycie, wskazanie = godziny[start]
+            total = round(total + zuzycie, 3)
+            stats.append(StatisticData(start=start, state=wskazanie, sum=total))
+
         _LOGGER.debug("Import %d godzin do %s", len(stats), self.statistic_id)
         metadata = StatisticMetaData(
             mean_type=StatisticMeanType.NONE,
