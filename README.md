@@ -164,6 +164,9 @@ actions:
   `licznik_wody_wroclaw:<podmiot>_<punkt>_estimated`, a główna statystyka zawiera wtedy tylko pomiary z eBOK.
   Dodaj tę drugą w panelu Energia jako kolejne źródło wody: będzie miała inny odcień, a suma obu się nie zmienia.
   Po wyłączeniu opcji dopisane godziny wracają do głównej statystyki, a szacunek jest zerowany.
+  Gdy eBOK uzupełni brakujące godziny z ostatnich 14 dni, integracja pobiera je przy codziennym sprawdzeniu dziur,
+  a ich słupek w panelu Energia sam przechodzi z jasnego odcienia (szacunek) w ciemny (pomiar).
+  Starsze dni przeniesie akcja `import_history` z datą sprzed tych dni.
 - Akcja `licznik_wody_wroclaw.import_history` z polem *Od daty* pobiera dane ponownie od wybranego dnia
   (np. starszą historię albo poprawione w eBOK wartości). Działa w tle, rok danych to kilka minut.
   Akcję uruchomisz w *Narzędzia deweloperskie → Akcje*. Przyjmuje datę z ostatnich 10 lat, a drugiego importu
