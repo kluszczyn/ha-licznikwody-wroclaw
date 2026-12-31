@@ -63,6 +63,12 @@
       },
       "twardosc": {
         "name": "Hardness"
+      },
+      "last_query": {
+        "name": "Last eBOK query"
+      },
+      "last_new_data": {
+        "name": "Last new data"
       }
     },
     "calendar": {

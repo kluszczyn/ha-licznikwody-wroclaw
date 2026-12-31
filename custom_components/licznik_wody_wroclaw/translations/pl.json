@@ -63,6 +63,12 @@
       },
       "twardosc": {
         "name": "Twardość"
+      },
+      "last_query": {
+        "name": "Ostatnie zapytanie do eBOK"
+      },
+      "last_new_data": {
+        "name": "Ostatnie nowe dane"
       }
     },
     "calendar": {

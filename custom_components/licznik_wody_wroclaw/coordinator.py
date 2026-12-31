@@ -69,6 +69,11 @@ class MpwikData:
     zuzycie_dzienne: float | None = None
     zuzycie_dzienne_dzien: date | None = None
     licznik: str | None = None
+    # diagnostyka: ostatnie zapytanie o odczyty i ostatnie nowe dane
+    zapytanie_czas: datetime | None = None
+    zapytanie: dict = field(default_factory=dict)
+    nowe_dane_czas: datetime | None = None
+    nowe_dane: dict = field(default_factory=dict)
     # jakość wody: nazwa parametru -> wpis z eBOK
     jakosc: dict[str, dict] = field(default_factory=dict)
     zdarzenia: list[dict] = field(default_factory=list)
@@ -110,11 +115,14 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             if self._nastepne_pobranie is None or now >= self._nastepne_pobranie:
                 await self._fetch()
                 self._nastepne_pobranie = now + FETCH_INTERVAL + random.random() * FETCH_JITTER
+                self._data.zapytanie["next_fetch"] = self._nastepne_pobranie.isoformat()
         except MpwikAuthError as err:
             raise ConfigEntryAuthFailed(
                 "Sesja eBOK wygasła - wklej nowe ciasteczko z przeglądarki"
             ) from err
         except MpwikError as err:
+            self._data.zapytanie_czas = dt_util.utcnow()
+            self._data.zapytanie = {"result": "error", "error": str(err)}
             raise UpdateFailed(str(err)) from err
         self._persist_cookie()
         return self._data
@@ -265,6 +273,16 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
                 pobrane[end - timedelta(hours=1)] = (o.zuzycie, o.wskazanie)
             await asyncio.sleep(0.3)  # nie zasypujemy eBOK zapytaniami przy backfillu
 
+        self._data.zapytanie_czas = dt_util.utcnow()
+        self._data.zapytanie = {
+            "result": "ok",
+            "days_queried": len(dni),
+            "first_day": min(dni).isoformat() if dni else None,
+            "last_day": max(dni).isoformat() if dni else None,
+            "hours_received": len(pobrane),
+            "new_hours": 0,
+        }
+
         if not pobrane:
             if od_daty:
                 self.do_ogloszenia.append(("history_imported", {"from_date": od_daty.isoformat(), "new_hours": 0}))
@@ -323,6 +341,20 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
 
     def _zapisz_zdarzenie(self, pobrane: dict, juz_zapisane: set, od_daty: date | None) -> None:
         nowe = [s for s, (_, wskazanie) in pobrane.items() if wskazanie is not None and s not in juz_zapisane]
+        self._data.zapytanie["new_hours"] = len(nowe)
+        # import starej historii nie jest „nowymi danymi”
+        if nowe and not od_daty:
+            koniec = max(nowe) + timedelta(hours=1)
+            teraz = dt_util.utcnow()
+            self._data.nowe_dane_czas = teraz
+            self._data.nowe_dane = {
+                "new_hours": len(nowe),
+                "consumption": round(sum(pobrane[s][0] for s in nowe), 3),
+                "first_reading": (min(nowe) + timedelta(hours=1)).isoformat(),
+                "last_reading": koniec.isoformat(),
+                "meter_reading": pobrane[max(nowe)][1],
+                "delay_hours": round((teraz - koniec).total_seconds() / 3600, 1),
+            }
         if od_daty:
             self.do_ogloszenia.append(("history_imported", {"from_date": od_daty.isoformat(), "new_hours": len(nowe)}))
         elif nowe:

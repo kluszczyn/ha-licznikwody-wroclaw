@@ -8,12 +8,13 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfVolume
+from homeassistant.const import EntityCategory, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -78,6 +79,7 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     async_add_entities(MpwikSensor(coordinator, description) for description in SENSORS)
+    async_add_entities([MpwikOstatnieZapytanie(coordinator), MpwikOstatnieNoweDane(coordinator)])
 
     # Czujnik dla każdego parametru jakości wody, także dodanego później.
     znane: set[str] = set()
@@ -155,3 +157,57 @@ class MpwikJakosc(CoordinatorEntity[MpwikCoordinator], SensorEntity):
         if self._parametr == "Twardość" and self.native_value is not None:
             attrs["stopnie_niemieckie_dH"] = round(self.native_value / 17.848, 1)
         return attrs
+
+
+class MpwikDiagnostyka(CoordinatorEntity[MpwikCoordinator], RestoreSensor):
+    """Czas ostatniego zdarzenia; dostępny także wtedy, gdy eBOK nie odpowiada."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _klucz: str
+    _pole: str
+
+    def __init__(self, coordinator: MpwikCoordinator) -> None:
+        super().__init__(coordinator)
+        base_id = f"{coordinator.podmiot}_{coordinator.punkt}"
+        self._attr_translation_key = self._klucz
+        self._attr_unique_id = f"{base_id}_{self._klucz}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, base_id)})
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        # po restarcie bez nowych danych zostaje to, co było
+        if getattr(self.coordinator.data, f"{self._pole}_czas") is None:
+            dane, stan = await self.async_get_last_sensor_data(), await self.async_get_last_state()
+            if dane and dane.native_value and stan:
+                setattr(self.coordinator.data, f"{self._pole}_czas", dane.native_value)
+                setattr(
+                    self.coordinator.data,
+                    self._pole,
+                    {k: v for k, v in stan.attributes.items() if k in self._atrybuty},
+                )
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> Any:
+        return getattr(self.coordinator.data, f"{self._pole}_czas")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return dict(getattr(self.coordinator.data, self._pole))
+
+
+class MpwikOstatnieZapytanie(MpwikDiagnostyka):
+    _klucz = "last_query"
+    _pole = "zapytanie"
+    _atrybuty = ("result", "error", "days_queried", "first_day", "last_day", "hours_received", "new_hours", "next_fetch")
+
+
+class MpwikOstatnieNoweDane(MpwikDiagnostyka):
+    _klucz = "last_new_data"
+    _pole = "nowe_dane"
+    _atrybuty = ("new_hours", "consumption", "first_reading", "last_reading", "meter_reading", "delay_hours")
