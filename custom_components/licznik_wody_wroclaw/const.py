@@ -5,6 +5,8 @@ from datetime import timedelta
 DOMAIN = "licznik_wody_wroclaw"
 
 CONF_COOKIE = "cookie"
+# Identyfikator webhooka, pod który rozszerzenie Chrome wysyła świeże ciasteczko.
+CONF_WEBHOOK_ID = "webhook_id"
 CONF_PODMIOT = "podmiot"
 CONF_PUNKT = "punkt"
 CONF_ADRES = "adres"

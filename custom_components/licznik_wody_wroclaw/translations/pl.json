@@ -63,7 +63,8 @@
         },
         "data_description": {
           "keepalive_minutes": "Co ile minut odpytywać eBOK, żeby sesja nie wygasła (wygasa po ok. 45 min bez aktywności). Zalecane 5–15."
-        }
+        },
+        "description": "Adres dla rozszerzenia Chrome (działa tylko z sieci lokalnej, nie udostępniaj go):\n\n`{webhook_url}`"
       }
     }
   }

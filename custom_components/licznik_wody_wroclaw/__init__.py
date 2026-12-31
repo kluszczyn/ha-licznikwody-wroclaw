@@ -10,7 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import MpwikClient
-from .const import CONF_COOKIE
+from .const import CONF_COOKIE, CONF_WEBHOOK_ID
+from .cookie_webhook import async_register_webhook, async_unregister_webhook
 from .coordinator import MpwikCoordinator
 
 PLATFORMS = [Platform.SENSOR]
@@ -25,6 +26,8 @@ def create_client(hass: HomeAssistant, cookie: str) -> MpwikClient:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MpwikConfigEntry) -> bool:
+    # przed pierwszym pobraniem: webhook ma działać także wtedy, gdy sesja już wygasła
+    async_register_webhook(hass, entry)
     client = create_client(hass, entry.data[CONF_COOKIE])
     coordinator = MpwikCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
@@ -35,3 +38,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MpwikConfigEntry) -> boo
 
 async def async_unload_entry(hass: HomeAssistant, entry: MpwikConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: MpwikConfigEntry) -> None:
+    if webhook_id := entry.data.get(CONF_WEBHOOK_ID):
+        async_unregister_webhook(hass, webhook_id)

@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "MPWiK do Home Assistant (nieoficjalne)",
+  "version": "1.0",
+  "description": "Po zalogowaniu w eBOK MPWiK wysyła ciasteczko sesji do Twojego Home Assistant.",
+  "icons": {
+    "128": "icon.png"
+  },
+  "permissions": [
+    "cookies",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://ebok.mpwik.wroc.pl/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://ebok.mpwik.wroc.pl/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Wyślij sesję eBOK do Home Assistant"
+  }
+}
