@@ -76,10 +76,12 @@
       "init": {
         "title": "Options",
         "data": {
-          "keepalive_minutes": "Session keep-alive interval (minutes)"
+          "keepalive_minutes": "Session keep-alive interval (minutes)",
+          "fill_gaps": "Fill missing hours from the meter reading"
         },
         "data_description": {
-          "keepalive_minutes": "How often to ping eBOK so the session does not expire (it expires after ~45 min of inactivity). Recommended 5–15."
+          "keepalive_minutes": "How often to ping eBOK so the session does not expire (it expires after ~45 min of inactivity). Recommended 5–15.",
+          "fill_gaps": "When hours are missing in the eBOK, the difference of meter readings is spread evenly over them. Changing this also recalculates the existing history."
         },
         "description": "Address for the Chrome extension (works only from the local network, keep it secret):\n\n`{webhook_url}`"
       }

@@ -33,6 +33,8 @@ from .const import (
     CONF_BACKFILL_DAYS,
     CONF_COOKIE,
     CONF_HISTORY_FROM,
+    CONF_FILL_GAPS,
+    DEFAULT_FILL_GAPS,
     CONF_KEEPALIVE_MINUTES,
     CONF_PODMIOT,
     CONF_PUNKT,
@@ -89,6 +91,8 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         self.punkt: str = entry.data[CONF_PUNKT]
         self.statistic_id = f"{DOMAIN}:{slugify(f'{self.podmiot}_{self.punkt}')}"
         self._last_fetch: datetime | None = None
+        # pierwszy import po starcie przelicza całą historię, żeby opcja zadziałała też wstecz
+        self._cala_historia = True
         self._data = MpwikData()
 
     async def _async_update_data(self) -> MpwikData:
@@ -211,7 +215,7 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         if not pobrane:
             return
         # Sumę liczymy od nowa od pierwszej pobranej godziny, razem z godzinami już zapisanymi.
-        pierwsza = min(pobrane)
+        pierwsza = datetime(2000, 1, 1, tzinfo=UTC) if self._cala_historia else min(pobrane)
         zapisane = await recorder.async_add_executor_job(
             statistics_during_period,
             self.hass,
@@ -234,7 +238,8 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         total = kotwica[3] - kotwica[1] if kotwica else next((w[3] for w in reversed(wiersze) if w[0] < od), 0.0)
         godziny = {start: (z, stan) for start, z, stan, _ in wiersze if start >= od and stan is not None}
         godziny.update(pobrane)
-        godziny = _dopelnij(godziny)
+        if self.config_entry.options.get(CONF_FILL_GAPS, DEFAULT_FILL_GAPS):
+            godziny = _dopelnij(godziny)
         # wcześniej dopisane godziny, które już nie są potrzebne, muszą dostać nową sumę
         for start, *_ in wiersze:
             if start >= od:
@@ -257,6 +262,7 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             unit_of_measurement=UnitOfVolume.CUBIC_METERS,
         )
         async_add_external_statistics(self.hass, metadata, stats)
+        self._cala_historia = False
 
 
 def _dopelnij(godziny: dict) -> dict:
