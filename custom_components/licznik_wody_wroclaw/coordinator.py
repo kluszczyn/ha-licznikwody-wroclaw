@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 import logging
@@ -98,6 +99,8 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         self._cala_historia = True
         self._blokada = asyncio.Lock()
         self.import_w_toku = False
+        # zdarzenia czekające na encję event
+        self.do_ogloszenia: deque[tuple[str, dict]] = deque(maxlen=10)
         self._data = MpwikData()
 
     async def _async_update_data(self) -> MpwikData:
@@ -170,14 +173,19 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         try:
             async with self._blokada:
                 await self._import_hourly(dt_util.now(_TZ).date(), od)
-            self.async_update_listeners()
             _LOGGER.info("Import historii od %s zakończony", od)
         except MpwikAuthError:
+            self._import_nieudany(od, "sesja eBOK wygasła")
             self.config_entry.async_start_reauth(self.hass)
         except MpwikError as err:
             _LOGGER.error("Import historii od %s nieudany: %s", od, err)
+            self._import_nieudany(od, str(err))
         finally:
             self.import_w_toku = False
+            self.async_update_listeners()
+
+    def _import_nieudany(self, od: date, blad: str) -> None:
+        self.do_ogloszenia.append(("history_import_failed", {"from_date": od.isoformat(), "error": blad}))
 
     async def _import_hourly(self, today: date, od_daty: date | None = None) -> None:
         """Dopisuje nowe godziny do statystyk zewnętrznych (panel Energia -> Woda).
@@ -258,6 +266,8 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
             await asyncio.sleep(0.3)  # nie zasypujemy eBOK zapytaniami przy backfillu
 
         if not pobrane:
+            if od_daty:
+                self.do_ogloszenia.append(("history_imported", {"from_date": od_daty.isoformat(), "new_hours": 0}))
             return
         # Sumę liczymy od nowa od pierwszej pobranej godziny, razem z godzinami już zapisanymi.
         pierwsza = datetime(2000, 1, 1, tzinfo=UTC) if od_daty or self._cala_historia else min(pobrane)
@@ -309,6 +319,25 @@ class MpwikCoordinator(DataUpdateCoordinator[MpwikData]):
         )
         async_add_external_statistics(self.hass, metadata, stats)
         self._cala_historia = False
+        self._zapisz_zdarzenie(pobrane, {w[0] for w in wiersze if w[2] is not None}, od_daty)
+
+    def _zapisz_zdarzenie(self, pobrane: dict, juz_zapisane: set, od_daty: date | None) -> None:
+        nowe = [s for s, (_, wskazanie) in pobrane.items() if wskazanie is not None and s not in juz_zapisane]
+        if od_daty:
+            self.do_ogloszenia.append(("history_imported", {"from_date": od_daty.isoformat(), "new_hours": len(nowe)}))
+        elif nowe:
+            ostatnia = max(nowe)
+            self.do_ogloszenia.append(
+                (
+                    "new_data",
+                    {
+                        "new_hours": len(nowe),
+                        "consumption": round(sum(pobrane[s][0] for s in nowe), 3),
+                        "last_reading": (ostatnia + timedelta(hours=1)).isoformat(),
+                        "meter_reading": pobrane[ostatnia][1],
+                    },
+                )
+            )
 
 
 def _popraw_litry(godziny: dict) -> dict:

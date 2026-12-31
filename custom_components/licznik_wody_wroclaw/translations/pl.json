@@ -69,6 +69,20 @@
       "zdarzenia": {
         "name": "Wyłączenia i awarie"
       }
+    },
+    "event": {
+      "data_events": {
+        "name": "Zdarzenia danych",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_data": "Nowe dane",
+              "history_imported": "Historia zaimportowana",
+              "history_import_failed": "Import historii nieudany"
+            }
+          }
+        }
+      }
     }
   },
   "options": {

@@ -16,7 +16,7 @@ from .cookie_webhook import async_register_webhook, async_unregister_webhook
 from .coordinator import MpwikCoordinator
 from .services import async_setup_services
 
-PLATFORMS = [Platform.SENSOR, Platform.CALENDAR]
+PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.EVENT]
 
 type MpwikConfigEntry = ConfigEntry[MpwikCoordinator]
 

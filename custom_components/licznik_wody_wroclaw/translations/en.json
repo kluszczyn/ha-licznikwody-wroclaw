@@ -69,6 +69,20 @@
       "zdarzenia": {
         "name": "Outages"
       }
+    },
+    "event": {
+      "data_events": {
+        "name": "Data events",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_data": "New data",
+              "history_imported": "History imported",
+              "history_import_failed": "History import failed"
+            }
+          }
+        }
+      }
     }
   },
   "options": {
